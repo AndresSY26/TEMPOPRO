@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* --- CUSTOM HIGH-END PERSONALISED SCROLLBARS --- */
+
+/* Global Scrollbar Design */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.25); /* Default Accent Indigo */
+  border: 2px solid #09090b;
+  border-radius: 9999px;
+  transition: all 0.2s ease-in-out;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
+}
+
+/* Custom Scrollbar for inner scrolls (Notion lists, Trello boards, Sync logs, etc.) */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(99, 102, 241, 0.3) rgba(0, 0, 0, 0.2);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
+}
+
+/* Retro theme custom scrollbar styling */
+.retro-scrollbar::-webkit-scrollbar-track {
+  background: #050d06;
+}
+.retro-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.3); /* Emerald green */
+  border: 1px solid #050d06;
+}
+.retro-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.6);
+}
