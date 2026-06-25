@@ -2169,6 +2169,108 @@ export default function ProductivityApp() {
     cancelPushSchedule();
   };
 
+  const toggleTimer = async () => {
+    const nextRunning = !isTimerRunning;
+    setIsTimerRunning(nextRunning);
+    playAlarmSound("click");
+    speakMessage(nextRunning ? "Iniciando temporizador" : "Temporizador pausado");
+
+    if (state.customAutoPlayAmbient && (state.customAmbientSoundType || "none") !== "none") {
+      if (nextRunning) {
+        startAmbientSound();
+      } else {
+        stopAmbientSound();
+      }
+    }
+
+    // Push Notification scheduling
+    if (pushSubscription) {
+      if (nextRunning) {
+        const title = activeBlock.type === "study" ? "¡Bloque de Enfoque Terminado!" : "¡Descanso Terminado!";
+        const body = activeBlock.type === "study" 
+          ? `Completaste "${activeBlock.name}" de ${activeBlock.duration} minutos.`
+          : `El descanso finalizó. Prepárate para el siguiente bloque.`;
+        
+        logApiAction("Programando alerta Push en segundo plano...");
+        try {
+          await fetch("/api/push/schedule", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              timerId: "tempo-main-timer",
+              subscription: pushSubscription,
+              title,
+              message: body,
+              delaySeconds: timeLeft
+            })
+          });
+          logApiAction(`Alerta Push programada para dentro de ${Math.round(timeLeft / 60)} minutos.`);
+        } catch (err: any) {
+          console.error("Error scheduling push:", err);
+          logApiAction(`Error de red programando Push: ${err.message || err}`);
+        }
+      } else {
+        // Cancel scheduled notification if paused
+        logApiAction("Cancelando alerta Push en segundo plano...");
+        try {
+          await fetch("/api/push/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ timerId: "tempo-main-timer" })
+          });
+        } catch (err) {
+          console.error("Error canceling push:", err);
+        }
+      }
+    }
+  };
+
+  // Keyboard Shortcuts Refs & Effect
+  const toggleTimerRef = useRef(toggleTimer);
+  const handleResetTimerRef = useRef(handleResetTimer);
+  const handleSkipBlockRef = useRef(handleSkipBlock);
+
+  useEffect(() => {
+    toggleTimerRef.current = toggleTimer;
+    handleResetTimerRef.current = handleResetTimer;
+    handleSkipBlockRef.current = handleSkipBlock;
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if user is typing in form controls
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA" ||
+        document.activeElement?.hasAttribute("contenteditable")
+      ) {
+        return;
+      }
+
+      switch (e.code) {
+        case "Space":
+          e.preventDefault(); // Prevent page scroll on spacebar press
+          toggleTimerRef.current();
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          handleSkipBlockRef.current();
+          break;
+        case "ArrowLeft":
+          e.preventDefault();
+          handleResetTimerRef.current();
+          break;
+        default:
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   // Generate Reports URLs
   const getCSVReportUrl = () => {
     const encodedSessions = encodeURIComponent(JSON.stringify(state.sessions));
@@ -2498,19 +2600,7 @@ export default function ProductivityApp() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    setIsTimerRunning(!isTimerRunning);
-                    playAlarmSound("click");
-                    speakMessage(!isTimerRunning ? "Iniciado" : "Pausado");
-                    
-                    if (state.customAutoPlayAmbient && (state.customAmbientSoundType || "none") !== "none") {
-                      if (!isTimerRunning) {
-                        startAmbientSound();
-                      } else {
-                        stopAmbientSound();
-                      }
-                    }
-                  }}
+                  onClick={() => { toggleTimer(); }}
                   className="p-6 rounded-3xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500 hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 >
                   {isTimerRunning ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
@@ -3585,61 +3675,7 @@ export default function ProductivityApp() {
                 </button>
 
                 <button
-                  onClick={async () => {
-                    const nextRunning = !isTimerRunning;
-                    setIsTimerRunning(nextRunning);
-                    playAlarmSound("click");
-                    speakMessage(nextRunning ? "Iniciando temporizador" : "Temporizador pausado");
-
-                    if (state.customAutoPlayAmbient && (state.customAmbientSoundType || "none") !== "none") {
-                      if (nextRunning) {
-                        startAmbientSound();
-                      } else {
-                        stopAmbientSound();
-                      }
-                    }
-
-                    // Push Notification scheduling
-                    if (pushSubscription) {
-                      if (nextRunning) {
-                        const title = activeBlock.type === "study" ? "¡Bloque de Enfoque Terminado!" : "¡Descanso Terminado!";
-                        const body = activeBlock.type === "study" 
-                          ? `Completaste "${activeBlock.name}" de ${activeBlock.duration} minutos.`
-                          : `El descanso finalizó. Prepárate para el siguiente bloque.`;
-                        
-                        logApiAction("Programando alerta Push en segundo plano...");
-                        try {
-                          await fetch("/api/push/schedule", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              timerId: "tempo-main-timer",
-                              subscription: pushSubscription,
-                              title,
-                              message: body,
-                              delaySeconds: timeLeft
-                            })
-                          });
-                          logApiAction(`Alerta Push programada para dentro de ${Math.round(timeLeft / 60)} minutos.`);
-                        } catch (err: any) {
-                          console.error("Error scheduling push:", err);
-                          logApiAction(`Error de red programando Push: ${err.message || err}`);
-                        }
-                      } else {
-                        // Cancel scheduled notification if paused
-                        logApiAction("Cancelando alerta Push en segundo plano...");
-                        try {
-                          await fetch("/api/push/cancel", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ timerId: "tempo-main-timer" })
-                          });
-                        } catch (err) {
-                          console.error("Error canceling push:", err);
-                        }
-                      }
-                    }
-                  }}
+                  onClick={() => { toggleTimer(); }}
                   className={`p-5 rounded-2xl text-white font-bold transition-all shadow-lg cursor-pointer ${
                     isTimerRunning 
                       ? "bg-amber-600 hover:bg-amber-500 shadow-amber-500/25" 
